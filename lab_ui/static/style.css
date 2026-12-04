@@ -542,6 +542,10 @@ h1 {
   color:#f00;
 }
 
+.screen {
+    max-height: 300px;
+}
+
 .survey-screen,
 .fix-screen,
 .check-screen {
@@ -574,6 +578,61 @@ h1 {
     background:#3b82f6;
     border-color:#3b82f6;
     color:#fff;
+}
+
+.process-description,
+.process-description p,
+.process-description ul,
+.process-description li,
+.next-description {
+    overflow: visible;
+}
+
+.process-description {
+    overflow-y: auto;
+    overflow-x: hidden;
+    max-height: 300px;
+    padding: 10px 14px;
+    line-height: 1.0;
+    font-size: 17px;
+    box-sizing: border-box;
+}
+
+/* 見出し */
+.process-description h3 {
+    font-size: 18px;
+    margin: 14px 0 8px;
+}
+
+/* 最初の見出し */
+.process-description h3:first-child {
+    margin-top: 0;
+}
+
+/* 目的などの文章 */
+.process-description p {
+    font-size: 17px;
+    line-height: 1.5;
+    margin: 0 0 12px;
+}
+
+/* 作業目的のリスト */
+.process-description ul {
+    padding-left: 24px;
+    margin: 0 0 14px;
+}
+
+.process-description li {
+    font-size: 17px;
+    line-height: 1.5;
+    margin-bottom: 5px;
+}
+
+
+* 次の段階への説明 */
+.next-description p {
+    margin: 0 0 8px;
+    line-height: 1.0;
 }
 
 /*.menu {

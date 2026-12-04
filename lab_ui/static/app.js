@@ -10,6 +10,7 @@ const decoder = new TextDecoder();
 
 const commandHelp = window.commandHelp || [];
 
+let processData = {};
 
 const hamburgerButton = document.querySelector('.hamburger-menu');
 const menu = document.querySelector('.menu');
@@ -27,6 +28,105 @@ hamburgerButton.addEventListener('click', () => {
   menu.classList.toggle('is-active');
 });
 
+
+async function loadProcesses() {
+  try {
+    const response = await fetch("./static/processes.json");
+
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    const screens = {
+      situation: ".situation-screen",
+      survey: ".survey-screen",
+      fix: ".fix-screen",
+      check: ".check-screen"
+    };
+
+    for (const [key, selector] of Object.entries(screens)) {
+      const screen = document.querySelector(selector);
+      const process = data[key];
+
+      if (!screen || !process) continue;
+
+      screen.querySelector(".process-purpose").textContent =
+        process.purpose;
+
+      const tasks = screen.querySelector(".process-tasks");
+      tasks.replaceChildren();
+
+      process.tasks.forEach(task => {
+        const li = document.createElement("li");
+        li.textContent = task;
+        tasks.appendChild(li);
+      });
+
+      screen.querySelector(".next-title").textContent =
+        process.next.title;
+
+      /*screen.querySelector(".next-description").textContent =
+        process.next.description;*/
+
+      const description = screen.querySelector(".next-description");
+      description.replaceChildren();
+
+      process.next.description.forEach(text => {
+        const p = document.createElement("p");
+        p.textContent = text;
+        description.appendChild(p);
+      });
+    }
+
+  } catch (error) {
+    console.error("説明データの読み込みに失敗しました:", error);
+  }
+}
+
+
+/*function showProcess(key) {
+    const data = processData[key];
+
+    document.getElementById('process-title').textContent =
+        data.title;
+
+    document.getElementById('process-purpose').textContent =
+        data.purpose;
+
+    const tasks = document.getElementById('process-tasks');
+    tasks.replaceChildren();
+
+    data.tasks.forEach(task => {
+        const li = document.createElement('li');
+        li.textContent = task;
+        tasks.appendChild(li);
+    });
+
+    // 次の段階へのつながり
+    const nextArea = document.getElementById('process-next');
+
+    if (data.next) {
+        document.getElementById('next-title').textContent =
+            data.next.title;
+
+        const description =
+            document.getElementById('next-description');
+
+        description.replaceChildren();
+
+        data.next.description.forEach(item => {
+            const p = document.createElement('p');
+            p.textContent = item;
+            description.appendChild(p);
+        });
+
+        nextArea.style.display = 'block';
+    } else {
+        nextArea.style.display = 'none';
+    }
+}*/
 
 function showCommandHelp(item) {
   //document.querySelector('#command-title').textContent = item.title;
@@ -237,8 +337,22 @@ target.addEventListener('change', () => {
 });
 
 document.querySelector('#clear').onclick = () => { output.textContent = ''; command.focus(); };
+
+/*document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        await loadProcessData();
+
+        // 最初に現状把握を表示
+        showProcess('situation');
+
+    } catch (error) {
+        console.error('説明データの読み込みに失敗しました:', error);
+    }
+});*/
+
 setupQuickCommands();
 setupScreenSwitch();
+loadProcesses();
 
 async function fault(action) {
   try {
