@@ -9,37 +9,37 @@
 <body>
 
   <header class="header">
-   <div>
+    <div>
     <!-- <span class="eyebrow">DOCKER NETWORK LAB</span> -->
-     <h1>トラブルシューティング演習</h1>
-   </div>
-   <div id="lab-status">状態を取得中…</div>
+      <h1>トラブルシューティング演習</h1>
+    </div>
+    <div id="lab-status">状態を取得中…</div>
 
-   <button class="hamburger-menu" aria-label="メニューを開く" aria-expanded="false" aria-controls="global-menu">
-    <span></span>
-    <span></span>
-    <span></span>
-   </button>
+    <button class="hamburger-menu" aria-label="メニューを開く" aria-expanded="false" aria-controls="global-menu">
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
 
-   <nav id="global-menu" class="menu">
+    <nav id="global-menu" class="menu">
       <div class="actions">
-       <div class="panel-head"><h2>演習メニュー</h2></div>
-       <!-- <button class="primary" id="check">通信疎通を確認</button> -->
-       <button id="inject-default">障害：default route</button>
-       <button id="inject-static">障害：static route</button>
-       <button id="inject-server">障害：server down</button>
-       <button id="inject-interface">障害：interface down</button>
-       <button id="inject-random">ランダム障害生成</button>
+        <div class="panel-head"><h2>演習メニュー</h2></div>
+        <!-- <button class="primary" id="check">通信疎通を確認</button> -->
+        <button id="inject-default">障害：default route</button>
+        <button id="inject-static">障害：static route</button>
+        <button id="inject-server">障害：server down</button>
+        <button id="inject-interface">障害：interface down</button>
+        <button id="inject-random">ランダム障害生成</button>
       </div>
-   </nav>
+    </nav>
   </header>
 
   <main class="dashboard">
-   <div class="left-area">
-    <section class="panel topology">
-     <div class="panel-head">
-      <h2>ネットワーク構成図</h2><!-- <span>client1 から www.example.test へ</span> -->
-     </div>
+    <div class="left-area">
+      <section class="panel topology">
+        <div class="panel-head">
+        <h2>ネットワーク構成図</h2><!-- <span>client1 から www.example.test へ</span> -->
+        </div>
      <div class="diagram" aria-label="ネットワーク構成図">
       <div class="subnet">
        <div class="subnet-title">192.168.0.0/16</div>
@@ -73,9 +73,23 @@
 
      <div class="process">
       <button class="process-button" id="process-situation">現状把握</button>
-      <button class="process-button" id="process-survey">原因の調査</button>
-      <button class="process-button" id="process-fix">原因の修正</button>
-      <button class="process-button" id="process-check">復旧確認</button>
+      <button class="process-button" id="process-survey" disabled>原因の調査</button>
+      <button class="process-button" id="process-fix" disabled>原因の修正</button>
+      <button class="process-button" id="process-check" disabled>復旧確認</button>
+      <button class="process-button" id="transition-button">次のプロセスへ進む</button>
+      <!--<button class="process-button" id="reset-button">リセット</button>-->
+
+      <div id="process-transition-popup">
+      <div class="transition-content">
+        <button id="transition-close" type="button">×</button>
+        <h3>次のプロセスへの移行確認</h3>
+
+        <div id="transition-questions"></div>
+
+        <button id="transition-submit" type="button">回答する</button>
+        <p id="transition-feedback"></p>
+      </div>
+    </div>
      </div>
 
      <div class="screen">
@@ -95,7 +109,7 @@
         <div id="situation" class="quick-commands"></div>
         </div>
        </div>
-      </div>
+     </div>
 
      <div class="survey-screen">
       <div class="command-group">
@@ -151,6 +165,25 @@
       </div>
      </div>
     </div>
+    
+    <!-- 次のプロセスへ進むボタン --
+    <div class="process-transition">
+      <button id="process-next-button" type="button" hidden>
+        次のプロセスへ進む
+      </button>
+    </div>-->
+
+    <!--<div id="process-transition-popup">
+      <div class="transition-content">
+        <button id="transition-close" type="button">×</button>
+        <h3>次のプロセスへの移行確認</h3>
+
+        <div id="transition-questions"></div>
+
+        <button id="transition-submit" type="button">回答する</button>
+        <p id="transition-feedback"></p>
+      </div>
+    </div>-->
 
       <div id="help-popup">
        <button id="help-close">×</button>
@@ -166,8 +199,8 @@
        <button class="primary" id="resultCheck">通信疎通を確認</button>
        <!-- <button id="inject-default">障害: default route</button>
        <button id="inject-static">障害: static route</button>
-  <!-- <button id="restore-default">デフォルト経路を復旧</button>
-       <button id="restore-static">静的経路を復旧</button> ->
+       <button id="restore-default">デフォルト経路を復旧</button>
+       <button id="restore-static">静的経路を復旧</button>
        <button id="inject-server">障害：server down</button>
        <button id="inject-random">ランダム障害生成</button> -->
       </div>
@@ -186,7 +219,8 @@
        <option>dns</option>
        <option>web</option></select>
       </label><span id="target-state"></span>
-       <button id="clear" class="small">クリア</button>
+        <button id="reconnect-button" type="button" class="small">ターミナル再接続</button>
+        <button id="clear" class="small">クリア</button>
      </div>
       <pre id="output" aria-live="polite"></pre>
        <form id="terminal-form">

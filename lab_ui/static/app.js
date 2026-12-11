@@ -199,7 +199,7 @@ function setupQuickCommands() {
   //if (commandHelp[0]) showCommandHelp(commandHelp[0]);
 }
 
-function setupScreenSwitch() {
+/*function setupScreenSwitch() {
   /*const situationButton = document.getElementById("process-situation");
   const surveyButton = document.getElementById("process-survey");
   const fixButton = document.getElementById("process-fix");
@@ -209,15 +209,14 @@ function setupScreenSwitch() {
   const surveyScreen = document.querySelector("survey-screen");
   const fixScreen = document.querySelector("fix-screen");
   const checkScreen = document.querySelector("check-screen");
-  */
-
+  
+  
   const buttons = [
     document.getElementById("process-situation"),
     document.getElementById("process-survey"),
     document.getElementById("process-fix"),
     document.getElementById("process-check")
   ];
-
   const screens = [
     document.querySelector(".situation-screen"),
     document.querySelector(".survey-screen"),
@@ -242,7 +241,8 @@ function setupScreenSwitch() {
   screens.forEach((screen,index) => {
     screen.style.display = index === 0 ? "block" : "none";
   });
- }
+ } */
+ 
   /* situationButton.addEventListener("click", () => {
    situationButton.classList.add("active");
    surveyButton.classList.remove("active");
@@ -272,6 +272,308 @@ function setupScreenSwitch() {
   });
  } */
 
+async function loadProcessQuestions() {
+  try {
+    const response = await fetch("./static/process_questions.json");
+
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
+
+    return await response.json();
+
+  } catch (error) {
+    console.error("設問データの読み込みに失敗しました:", error);
+    return null;
+  }
+}
+
+function setupScreenSwitch(transitionQuestions) {
+  const processKeys = ["situation", "survey", "fix", "check"];
+
+  const buttons = [
+    document.getElementById("process-situation"),
+    document.getElementById("process-survey"),
+    document.getElementById("process-fix"),
+    document.getElementById("process-check")
+  ];
+
+  const screens = [
+    document.querySelector(".situation-screen"),
+    document.querySelector(".survey-screen"),
+    document.querySelector(".fix-screen"),
+    document.querySelector(".check-screen")
+  ];
+
+  const transitions = {
+    situation: {
+      key: "situation_to_survey",
+      next: "survey"
+    },
+    survey: {
+      key: "survey_to_fix",
+      next: "fix"
+    },
+    fix: {
+      key: "fix_to_check",
+      next: "check"
+    }
+  };
+
+  // 解放済みプロセスを管理
+  const enabled = {
+    situation: true,
+    survey: false,
+    fix: false,
+    check: false
+  };
+
+  /*const savedEnabled = JSON.parse(localStorage.getItem("enabledProcesses"));
+
+  const enabled = savedEnabled || {
+    situation: true,
+    survey: false,
+    fix: false,
+    check: false
+  };
+
+  function saveProgress() {
+    localStorage.setItem(
+      "enabledProcesses",
+      JSON.stringify(enabled)
+    );
+  }
+
+  function resetExercise() {
+
+    // 進捗を初期状態に戻す
+    enabled.situation = true;
+    enabled.survey = false;
+    enabled.fix = false;
+    enabled.check = false;
+
+    // 保存データを削除
+    localStorage.removeItem("enabledProcesses");
+
+    // プロセスボタンの有効・無効を更新
+    buttons.forEach((button, index) => {
+      const key = processKeys[index];
+      button.disabled = !enabled[key];
+    });
+
+    // 設問画面を閉じる
+    popup.classList.remove("show");
+
+    // 移行情報を初期化
+    currentTransition = null;
+
+    // 現状把握の画面に戻る
+    showProcess("situation");
+  }
+
+  const resetButton = document.getElementById("reset-button");
+
+  resetButton.addEventListener("click", () => {
+    const result = confirm("演習の進捗をリセットしますか？");
+
+    if (result) {
+      resetExercise();
+    }
+  });*/
+
+  const popup = document.getElementById("process-transition-popup");
+  const questionArea = document.getElementById("transition-questions");
+  const submitButton = document.getElementById("transition-submit");
+  const closeButton = document.getElementById("transition-close");
+  const feedback = document.getElementById("transition-feedback");
+
+  let currentTransition = null;
+
+  // 指定したプロセスの画面を表示
+  function showProcess(key) {
+    const index = processKeys.indexOf(key);
+
+    if (index === -1 || !enabled[key]) return;
+
+    buttons.forEach((button, i) => {
+      button.classList.toggle("active", i === index);
+    });
+
+    screens.forEach((screen, i) => {
+      screen.style.display = i === index ? "block" : "none";
+    });
+    currentTransition = transitions[key] || null;
+  }
+
+  // 次のプロセスへ進むボタンを作成
+  /*function createTransitionButton(key, screen) {
+    const transition = transitions[key];
+
+    if (!transition) return;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "次のプロセスへ進む";
+    button.classList.add("transition-button");
+
+    button.addEventListener("click", () => {
+      console.log("移行ボタンが押されました:", transition.key);
+      currentTransition = transition;
+      showTransitionQuestions(transition.key);
+    });
+
+    screen.appendChild(button);
+  }*/
+
+  function setupTransitionButton() {
+    const transitionButton = document.getElementById("transition-button");
+
+    transitionButton.addEventListener("click", () => {
+      if (!currentTransition) return;
+
+      console.log("移行ボタンが押されました:", currentTransition.key);
+      //currentTransition = transition;
+      showTransitionQuestions(currentTransition.key);
+    });
+  }
+
+  setupTransitionButton();
+
+  // 設問を表示
+  function showTransitionQuestions(transitionKey) {
+    const data = transitionQuestions?.[transitionKey];
+
+    if (!data) {
+      console.error("設問データが見つかりません:", transitionKey);
+      return;
+    }
+
+    questionArea.replaceChildren();
+    feedback.textContent = "";
+
+    ["question1", "question2"].forEach(questionKey => {
+      const question = data[questionKey];
+
+      const section = document.createElement("div");
+      section.classList.add("transition-question");
+
+      const heading = document.createElement("h4");
+      heading.textContent = question.text;
+      section.appendChild(heading);
+
+      question.choices.forEach(choice => {
+        const label = document.createElement("label");
+        label.classList.add("transition-choice");
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = questionKey;
+        radio.value = choice.id;
+
+        const text = document.createElement("span");
+        text.textContent = " " + choice.text;
+
+        label.append(radio, text);
+        section.appendChild(label);
+      });
+
+      const explanation = document.createElement("p");
+      explanation.classList.add("transition-explanation");
+      explanation.dataset.question = questionKey;
+      section.appendChild(explanation);
+
+      questionArea.appendChild(section);
+    });
+
+    popup.classList.add("show");
+  }
+
+  // 回答を判定
+  function checkTransitionAnswers() {
+    if (!currentTransition) return;
+
+    const data = transitionQuestions[currentTransition.key];
+
+    let allCorrect = true;
+    let unanswered = false;
+
+    ["question1", "question2"].forEach(questionKey => {
+      const question = data[questionKey];
+
+      const selected = questionArea.querySelector(
+        `input[name="${questionKey}"]:checked`
+      );
+
+      const explanation = questionArea.querySelector(
+        `.transition-explanation[data-question="${questionKey}"]`
+      );
+
+      explanation.textContent = "";
+
+      if (!selected) {
+        allCorrect = false;
+        unanswered = true;
+        explanation.textContent = "選択肢を選んでください。";
+        return;
+      }
+
+      if (selected.value !== question.answer) {
+        allCorrect = false;
+        explanation.textContent = question.explanation;
+      }
+    });
+
+    if (unanswered) {
+      feedback.textContent = "すべての設問に回答してください。";
+      return;
+    }
+
+    if (!allCorrect) {
+      feedback.textContent = "正しく理解できているか、もう一度確認してください。";
+      return;
+    }
+
+    // 2問とも正解した場合、次のプロセスを解放
+    const nextKey = currentTransition.next;
+    enabled[nextKey] = true;
+    //saveProgress();
+
+    const nextIndex = processKeys.indexOf(nextKey);
+    buttons[nextIndex].disabled = false;
+
+    // 設問画面を閉じ、次のプロセスを表示
+    popup.classList.remove("show");
+    currentTransition = null;
+
+    showProcess(nextKey);
+  }
+
+  // プロセスボタンの設定
+  buttons.forEach((button, index) => {
+    const key = processKeys[index];
+
+    button.disabled = !enabled[key];
+
+    button.addEventListener("click", () => {
+      showProcess(key);
+    });
+
+    //createTransitionButton(key, screens[index]);
+  });
+
+  // 回答・閉じるボタンの設定
+  submitButton.addEventListener("click", checkTransitionAnswers);
+
+  closeButton.addEventListener("click", () => {
+    popup.classList.remove("show");
+    //currentTransition = null;
+  });
+
+  // 初期状態
+  showProcess("situation");
+}
+
+
 function append(text) {
   //const html = ansiUp.ansi_to_html(text);
   // ANSIエスケープシーケンス（色やカーソル制御コード）を自動で消去する
@@ -287,8 +589,10 @@ async function api(path, options = {}) {
   return data;
 }
 
-function connectTerminal() {
-  if (terminalSocket) terminalSocket.close();
+/*function connectTerminal() {
+  if (terminalSocket) {
+    terminalSocket.close();
+  }
   output.textContent = `Network Troubleshooting Lab terminal\n${target.value} に対話シェルを接続中…\n`;
   targetState.textContent = '接続中…';
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -303,7 +607,61 @@ function connectTerminal() {
   };
   terminalSocket.onclose = () => { targetState.textContent = '切断'; };
   terminalSocket.onerror = () => { append('\n[ターミナル接続エラー]\n'); };
+}*/
+
+function connectTerminal() {
+  if (terminalSocket) {
+    terminalSocket.close();
+  }
+
+  output.textContent =
+    `Network Troubleshooting Lab terminal\n${target.value} に対話シェルを接続中…\n`;
+
+  targetState.textContent = '接続中…';
+
+  document.getElementById('reconnect-button').hidden = true;
+
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+
+  const ws = new WebSocket(
+    `${scheme}://${location.host}/api/terminal/${target.value}`
+  );
+
+  terminalSocket = ws;
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = () => {
+    if (terminalSocket !== ws) return;
+
+    targetState.textContent = '対話接続中';
+    command.focus();
+  };
+
+  ws.onmessage = event => {
+    append(
+      typeof event.data === 'string'
+        ? event.data
+        : decoder.decode(event.data, {stream: true})
+    );
+  };
+
+  ws.onclose = () => {
+    if (terminalSocket !== ws) return;
+
+    targetState.textContent = '切断';
+    document.getElementById('reconnect-button').hidden = false;
+  };
+
+  ws.onerror = () => {
+    if (terminalSocket !== ws) return;
+
+    append('\n[ターミナル接続エラー]\n');
+  };
 }
+
+document.getElementById('reconnect-button')
+  .addEventListener('click', connectTerminal);
+
 
 function sendTerminal(data) {
   if (!terminalSocket || terminalSocket.readyState !== WebSocket.OPEN) {
@@ -350,9 +708,26 @@ document.querySelector('#clear').onclick = () => { output.textContent = ''; comm
     }
 });*/
 
-setupQuickCommands();
+/*setupQuickCommands();
 setupScreenSwitch();
-loadProcesses();
+loadProcesses();*/
+
+async function initialize() {
+  await loadProcesses();
+
+  const transitionQuestions = await loadProcessQuestions();
+
+  setupQuickCommands();
+
+  if (transitionQuestions) {
+    setupScreenSwitch(transitionQuestions);
+  }
+
+  //setupTransitionButton();
+}
+
+initialize();
+
 
 async function fault(action) {
   try {

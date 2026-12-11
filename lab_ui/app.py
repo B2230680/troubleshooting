@@ -119,6 +119,7 @@ async def terminal(websocket: WebSocket, target: str):
             cmd_type = ["vtysh"]
         else:
             cmd_type = ["/bin/sh", "-i"]
+
         exec_id = container.client.api.exec_create(
             container.id,
             #cmd=["/bin/sh", "-i"],
@@ -126,7 +127,17 @@ async def terminal(websocket: WebSocket, target: str):
             stdin=True,
             tty=True,
         )["Id"]
-        docker_socket = container.client.api.exec_start(exec_id, socket=True, tty=True)
+
+        docker_socket = container.client.api.exec_start(
+            exec_id, 
+            socket=True, 
+            tty=True
+        )
+
+        # ソケットのタイムアウトを解除する
+        if hasattr(docker_socket, "_sock"):
+            docker_socket._sock.settimeout(None)
+
     except NotFound:
         await websocket.send_text(f"{target} が起動していません。\r\n")
         await websocket.close(code=1011)
@@ -144,13 +155,31 @@ async def terminal(websocket: WebSocket, target: str):
     def read_from_container() -> None:
         try:
             while not stopped.is_set():
+                #try:
+                #    data = docker_socket.read(4096)
+                #
+                #    if not data:
+                #        print("DEBUG: Docker socket returned empty data")
+                #        break
+                #
+                #    loop.call_soon_threadsafe(outgoing.put_nowait, data)
+                #
+                #except TimeoutError:
+                #    #print("DEBUG: Docker socket recv timeout")
+                #    continue
                 data = docker_socket.read(4096)
                 if not data:
+                    print("DEBUG: Docker socket returned empty data")
                     break
                 loop.call_soon_threadsafe(outgoing.put_nowait, data)
-        except OSError:
-            pass
+        #except Exception as e:
+        #    print(f"DEBUG: read_from_container error: {e!r}")
+        #    pass
+        except OSError as e:
+            if not stopped.is_set():
+                print(f"DEBUG: read_from_container error: {e!r}")
         finally:
+            print("DEBUG: read_from_container stopped")
             loop.call_soon_threadsafe(outgoing.put_nowait, None)
 
     def write_to_container() -> None:
@@ -163,15 +192,23 @@ async def terminal(websocket: WebSocket, target: str):
                # print(f"DEBUG: 1. Received from browser -> {data}")
 
                # docker_socket.sendall(data)
+                print(f"DEBUG: Received -> {data!r}")
                 if hasattr(docker_socket, "_sock"):
                      docker_socket._sock.sendall(data)
                 else:
-                     docker_socket.wirte(data)
+                     docker_socket.write(data)
+
+                print("DEBUG: Write completed")
 
                # print("DEBUG: 2. Write completed")
-        except OSError:
-           # print(f"DEBUG: Error in write_to_container: {e}")
-            pass
+        #except OSError:
+        #    print(f"DEBUG: Error in write_to_container: {e}")
+        #    pass
+        except Exception as e:
+            print(f"DEBUG: write_to_container error: {e!r}")
+
+        finally:
+            print("DEBUG: write_to_container stopped")
 
     threading.Thread(target=read_from_container, daemon=True).start()
     threading.Thread(target=write_to_container, daemon=True).start()
@@ -184,12 +221,19 @@ async def terminal(websocket: WebSocket, target: str):
             if output_task in done:
                 data = output_task.result()
                 if data is None:
+                    print("DEBUG: Docker output ended")
                     break
                 await websocket.send_bytes(data)
                 output_task = asyncio.create_task(outgoing.get())
             if receive_task in done:
                 message = receive_task.result()
                 if message["type"] == "websocket.disconnect":
+                    #print("DEBUG: Browser disconnected:", message)
+                    print(
+                        f"DEBUG: Browser disconnected. "
+                        f"code={message.get('code')}, "
+                        f"reason={message.get('reason')}"
+                    )
                     break
                 data = message.get("bytes")
                 if data is None:
@@ -199,11 +243,13 @@ async def terminal(websocket: WebSocket, target: str):
     except WebSocketDisconnect:
         pass
     finally:
+        print("DEBUG: WebSocket cleanup started")
         stopped.set()
         incoming.put(None)
         receive_task.cancel()
         output_task.cancel()
         docker_socket.close()
+        print("DEBUG: WebSocket cleanup completed")
 
 
 @app.post("/api/connectivity-check")
