@@ -13,6 +13,10 @@ from pydantic import BaseModel, Field
 import random
 import subprocess
 
+import json
+from pathlib import Path
+from threading import Lock
+
 FAULTS = ("default-route", "static-route", "server-down", "interface-down")
 
 app = FastAPI(title="Network Troubleshooting Lab")
@@ -23,6 +27,19 @@ LAB_ROUTERS = {"router1" , "router2" , "router3"}
 #READ_ONLY_PREFIXES = ("ip ", "ping ", "traceroute", "tracepath", "dig ", "nslookup", "curl ", "cat ", "hostname", "vtysh", "ss ", "netstat", "tcpdump")
 #MUTATING_PREFIXES = ("ip route ", "ip link ", "vtysh ")
 
+# 進捗保存用JSONファイル
+PROGRESS_FILE = Path("/app/progress.json")
+
+# ファイル操作の競合を防ぐ
+progress_lock = Lock()
+
+# 初期状態
+INITIAL_PROGRESS = {
+    "situation": True,
+    "survey": False,
+    "fix": False,
+    "check": False
+}
 
 class CommandRequest(BaseModel):
     target: str = Field(pattern="^(client1|client2|router1|router2|router3|dns|web)$")
@@ -98,6 +115,39 @@ def status():
             result[name] = "not created"
     return result
 
+@app.get("/api/progress")
+def get_progress():
+    with progress_lock:
+        if not PROGRESS_FILE.exists():
+            return INITIAL_PROGRESS.copy()
+
+        try:
+            with PROGRESS_FILE.open("r", encoding="utf-8") as f:
+                return json.load(f)
+
+        except (json.JSONDecodeError, OSError):
+            return INITIAL_PROGRESS.copy()
+        
+@app.post("/api/progress")
+def save_progress(progress: dict):
+    # 保存する項目を限定する
+    if set(progress.keys()) != set(INITIAL_PROGRESS.keys()):
+        raise HTTPException(
+            status_code=400,
+            detail="進捗データが不正です"
+        )
+
+    if not all(type(value) is bool for value in progress.values()):
+        raise HTTPException(
+            status_code=400,
+            detail="進捗データは真偽値で指定してください"
+        )
+
+    with progress_lock:
+        with PROGRESS_FILE.open("w", encoding="utf-8") as f:
+            json.dump(progress, f, ensure_ascii=False, indent=4)
+
+    return {"message": "進捗を保存しました"}
 
 @app.post("/api/command")
 def command(request: CommandRequest):

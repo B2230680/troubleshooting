@@ -128,6 +128,50 @@ async function loadProcesses() {
     }
 }*/
 
+// 進捗状況を取得
+async function loadProgress() {
+    try {
+        const response = await fetch("/api/progress");
+
+        if (!response.ok) {
+            throw new Error("進捗状況の取得に失敗しました");
+        }
+
+        return await response.json();
+
+    } catch (error) {
+        console.error(error);
+
+        return {
+            situation: true,
+            survey: false,
+            fix: false,
+            check: false
+        };
+    }
+}
+
+
+// 進捗状況を保存
+async function saveProgress(progress) {
+    try {
+        const response = await fetch("/api/progress", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(progress)
+        });
+
+        if (!response.ok) {
+            throw new Error("進捗状況の保存に失敗しました");
+        }
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
 function showCommandHelp(item) {
   //document.querySelector('#command-title').textContent = item.title;
   const helpContent = document.querySelector('#help-popup-content');
@@ -288,7 +332,7 @@ async function loadProcessQuestions() {
   }
 }
 
-function setupScreenSwitch(transitionQuestions) {
+function setupScreenSwitch(transitionQuestions, savedProgress) {
   const processKeys = ["situation", "survey", "fix", "check"];
 
   const buttons = [
@@ -321,12 +365,14 @@ function setupScreenSwitch(transitionQuestions) {
   };
 
   // 解放済みプロセスを管理
-  const enabled = {
+  /*const enabled = {
     situation: true,
     survey: false,
     fix: false,
     check: false
-  };
+  };*/
+
+  const enabled = savedProgress;
 
   /*const savedEnabled = JSON.parse(localStorage.getItem("enabledProcesses"));
 
@@ -489,7 +535,7 @@ function setupScreenSwitch(transitionQuestions) {
   }
 
   // 回答を判定
-  function checkTransitionAnswers() {
+  async function checkTransitionAnswers() {
     if (!currentTransition) return;
 
     const data = transitionQuestions[currentTransition.key];
@@ -537,6 +583,7 @@ function setupScreenSwitch(transitionQuestions) {
     const nextKey = currentTransition.next;
     enabled[nextKey] = true;
     //saveProgress();
+    await saveProgress(enabled);
 
     const nextIndex = processKeys.indexOf(nextKey);
     buttons[nextIndex].disabled = false;
@@ -619,7 +666,7 @@ function connectTerminal() {
 
   targetState.textContent = '接続中…';
 
-  document.getElementById('reconnect-button').hidden = true;
+  //document.getElementById('reconnect-button').hidden = true;
 
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
 
@@ -649,7 +696,7 @@ function connectTerminal() {
     if (terminalSocket !== ws) return;
 
     targetState.textContent = '切断';
-    document.getElementById('reconnect-button').hidden = false;
+    //document.getElementById('reconnect-button').hidden = false;
   };
 
   ws.onerror = () => {
@@ -716,11 +763,12 @@ async function initialize() {
   await loadProcesses();
 
   const transitionQuestions = await loadProcessQuestions();
+  const savedProgress = await loadProgress();
 
   setupQuickCommands();
 
   if (transitionQuestions) {
-    setupScreenSwitch(transitionQuestions);
+    setupScreenSwitch(transitionQuestions, savedProgress);
   }
 
   //setupTransitionButton();
