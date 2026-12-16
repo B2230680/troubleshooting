@@ -16,12 +16,12 @@ const hamburgerButton = document.querySelector('.hamburger-menu');
 const menu = document.querySelector('.menu');
 
 hamburgerButton.addEventListener('click', () => {
-  const isExpanded =
+  const isExpandeds =
     hamburgerButton.getAttribute('aria-expanded') === 'true';
 
   hamburgerButton.setAttribute(
     'aria-expanded',
-    !isExpanded
+    !isExpandeds
   );
 
   hamburgerButton.classList.toggle('is-active');
@@ -170,6 +170,16 @@ async function saveProgress(progress) {
     } catch (error) {
         console.error(error);
     }
+}
+
+async function getProgress() {
+    const response = await fetch("/api/progress");
+
+    if (!response.ok) {
+        throw new Error("進捗状況の取得に失敗しました");
+    }
+
+    return await response.json();
 }
 
 function showCommandHelp(item) {
@@ -364,6 +374,7 @@ function setupScreenSwitch(transitionQuestions, savedProgress) {
     }
   };
 
+  
   // 解放済みプロセスを管理
   /*const enabled = {
     situation: true,
@@ -434,6 +445,7 @@ function setupScreenSwitch(transitionQuestions, savedProgress) {
   const feedback = document.getElementById("transition-feedback");
 
   let currentTransition = null;
+  let currentQuestionData = null;
 
   // 指定したプロセスの画面を表示
   function showProcess(key) {
@@ -486,19 +498,51 @@ function setupScreenSwitch(transitionQuestions, savedProgress) {
   setupTransitionButton();
 
   // 設問を表示
-  function showTransitionQuestions(transitionKey) {
+  async function showTransitionQuestions(transitionKey) {
     const data = transitionQuestions?.[transitionKey];
+    /*console.log("transitionKey:", transitionKey);
+    console.log("設問データ:", data);
+    console.log("question3:", data?.question3);*/
 
     if (!data) {
       console.error("設問データが見つかりません:", transitionKey);
       return;
     }
 
+    // 共通設問を取得
+    currentQuestionData = { ...data };
+
+    // 原因調査から原因修正へ進む場合のみ、障害情報を取得
+    if (transitionKey === "survey_to_fix") {
+        try {
+            const faultData = await getCurrentFault();
+            const fault = faultData.fault;
+            const ranNum = String(faultData.ran_num);
+
+            // 障害に応じたquestion3を取得
+            currentQuestionData.question3 =
+                data.question3?.[fault]?.[ranNum];
+
+            // 障害に応じたquestion4を取得
+            currentQuestionData.question4 =
+                data.question4?.[fault]?.[ranNum];
+
+        } catch (error) {
+            console.error("障害情報取得エラー:", error);
+            feedback.textContent =
+                "障害情報の取得に失敗しました。";
+            return;
+        }
+    }
+
     questionArea.replaceChildren();
     feedback.textContent = "";
 
-    ["question1", "question2"].forEach(questionKey => {
-      const question = data[questionKey];
+    ["question1", "question2","question3","question4"].forEach(questionKey => {
+      //const question = data[questionKey];
+      const question = currentQuestionData[questionKey];
+      // 設問が存在しない場合は判定をスキップ
+      if (!question) return;
 
       const section = document.createElement("div");
       section.classList.add("transition-question");
@@ -534,17 +578,46 @@ function setupScreenSwitch(transitionQuestions, savedProgress) {
     popup.classList.add("show");
   }
 
+  async function getCurrentFault() {
+    const response = await fetch("/api/current-fault");
+
+    if (!response.ok) {
+        throw new Error("障害情報の取得に失敗しました");
+    }
+
+    return await response.json();
+  }
+
+  async function checkFixBeforeTransition() {
+
+    const response = await fetch("/api/check-fix", {
+        method: "POST"
+    });
+
+    if (!response.ok) {
+        throw new Error("設定確認APIの呼び出しに失敗しました");
+    }
+
+    const result = await response.json();
+
+    return result.success;
+  }
+
   // 回答を判定
   async function checkTransitionAnswers() {
-    if (!currentTransition) return;
+    if (!currentTransition || !currentQuestionData) return;
 
-    const data = transitionQuestions[currentTransition.key];
+    //const data = transitionQuestions[currentTransition.key];
+    const data = currentQuestionData;
 
     let allCorrect = true;
     let unanswered = false;
 
-    ["question1", "question2"].forEach(questionKey => {
+    ["question1", "question2", "question3", "question4"].forEach(questionKey => {
       const question = data[questionKey];
+
+      // 設問が存在しない場合は判定をスキップ
+      if (!question) return;
 
       const selected = questionArea.querySelector(
         `input[name="${questionKey}"]:checked`
@@ -579,8 +652,41 @@ function setupScreenSwitch(transitionQuestions, savedProgress) {
       return;
     }
 
-    // 2問とも正解した場合、次のプロセスを解放
+    // 次のプロセスを取得
     const nextKey = currentTransition.next;
+
+    // 現状把握から原因の調査へ進む場合、pingの実行を確認
+    if (currentTransition.key === "situation_to_survey") {
+      try {
+        const canProceed = await checkSituationBeforeTransition();
+
+        if (!canProceed) {
+            feedback.textContent = "client1からpingを実行してください。";
+            return;
+        }
+      } catch (error) {
+        console.error("現状把握の確認エラー:", error);
+        feedback.textContent = "pingの実行状況の確認に失敗しました。";
+        return;
+      }
+  }
+
+    // 原因の修正から復旧確認へ進む場合のみ設定を比較
+    if (currentTransition.key === "fix_to_check") {
+      try {
+        const canProceed = await checkFixBeforeTransition();
+
+        if (!canProceed) {
+          feedback.textContent = "設定が正しく修正されていません。設定内容を再確認してください。";
+          return;
+        }
+      } catch (error) {
+        console.error("設定確認エラー:", error);
+        feedback.textContent = "設定の確認に失敗しました。もう一度お試しください。";
+        return;
+      } 
+    }
+
     enabled[nextKey] = true;
     //saveProgress();
     await saveProgress(enabled);
@@ -618,6 +724,33 @@ function setupScreenSwitch(transitionQuestions, savedProgress) {
 
   // 初期状態
   showProcess("situation");
+}
+
+
+async function checkSituationBeforeTransition() {
+    const response = await fetch("/api/check-situation");
+
+    if (!response.ok) {
+        throw new Error("現状把握の確認に失敗しました");
+    }
+
+    const result = await response.json();
+    return result.success;
+}
+
+async function checkFixBeforeTransition() {
+    const response = await fetch("/api/check-fix", {
+        method: "POST"
+    });
+
+    const result = await response.json();
+
+    if (!result.success) {
+        alert("設定が正しく修正されていません。設定内容を再確認してください。");
+        return false;
+    }
+
+    return true;
 }
 
 
@@ -798,17 +931,65 @@ document.querySelector('#inject-server').onclick = () => fault({fault:'server-do
 document.querySelector('#inject-interface').onclick = () => fault({fault:'interface-down' , mode:'inject', label:'インターフェースダウン'});
 document.querySelector('#inject-random').onclick = () => fault({fault:'random', mode:'inject', label:'ランダム障害生成'});
 
-document.querySelector('#resultCheck').onclick = async () => {
+/*document.querySelector('#resultCheck').onclick = async () => {
   result.textContent = '疎通を確認中…';
   result.className = 'result';
 
-  console.log("test1");
+  //console.log("test1");
 
   try {
     const data = await api('/api/connectivity-check', {method:'POST'});
     append(`\n[疎通確認: DNS]\n${data.dns.output}\n[疎通確認: HTTP]\n${data.http.output}\n`);
     result.textContent = data.passed ? '演習完了: Web サーバーへの疎通を確認しました。' : '未完了: DNS名前解決 または HTTP 通信に問題があります。原因を診断して、必要な設定修正をしてください。';
     result.className = `result ${data.passed ? 'success' : 'fail'}`;
+  } catch(e) {
+    result.textContent = e.message;
+    result.className = 'result fail';
+  }
+};*/
+
+document.querySelector('#resultCheck').onclick = async () => {
+  // ① 復旧確認プロセスまで進んでいるか確認
+  const progress = await getProgress();
+
+  if (!progress.check) {
+    //alert("復旧確認のプロセスまで進んでください。");
+    result.textContent = "復旧確認のプロセスまで進んでください。";
+    result.className = "result fail";
+    return;
+  }
+
+  try {
+    // ② client1のping成功状態を確認
+    const pingResponse = await fetch("/api/check-ping-success");
+
+    if (!pingResponse.ok) {
+      throw new Error("pingの実行状況を取得できませんでした。");
+    }
+
+    const pingData = await pingResponse.json();
+
+    if (!pingData.success) {
+      //alert("client1からpingを実行し、正常な応答が得られることを確認してください。");
+      result.textContent = "client1からpingを実行し、正常な応答が得られることを確認してください。";
+      result.className = "result fail";
+      return;
+    }
+
+    // ③ すべての条件を満たした場合のみ演習終了判定を実行
+    result.textContent = '疎通を確認中…';
+    result.className = 'result';
+
+    const data = await api('/api/connectivity-check', {method:'POST'});
+
+    append(`\n[疎通確認: DNS]\n${data.dns.output}\n[疎通確認: HTTP]\n${data.http.output}\n`);
+
+    result.textContent = data.passed
+      ? '演習完了: Web サーバーへの疎通を確認しました。'
+      : '未完了: DNS名前解決 または HTTP 通信に問題があります。原因を診断して、必要な設定修正をしてください。';
+
+    result.className = `result ${data.passed ? 'success' : 'fail'}`;
+
   } catch(e) {
     result.textContent = e.message;
     result.className = 'result fail';

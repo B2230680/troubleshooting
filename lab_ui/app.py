@@ -41,6 +41,15 @@ INITIAL_PROGRESS = {
     "check": False
 }
 
+current_fault = {
+    "fault": None,
+    "ran_num": None
+}
+
+situation_ping_executed = False
+check_ping_executed = False
+
+
 class CommandRequest(BaseModel):
     target: str = Field(pattern="^(client1|client2|router1|router2|router3|dns|web)$")
     command: str = Field(min_length=1, max_length=500)
@@ -54,15 +63,20 @@ def client():
 
 
 def run(target: str, command: str) -> dict:
+    global situation_ping_executed
+
     if target not in LAB_CONTAINERS:
         raise HTTPException(400, "対象コンテナが不正です")
+    
     command = command.strip()
     #if not command.startswith(READ_ONLY_PREFIXES + MUTATING_PREFIXES):
         #raise HTTPException(400, "この演習では ip / ping / traceroute / dig / curl / vtysh などのネットワーク診断コマンドを使用してください")
+    
     try:
         result = client().containers.get(target).exec_run(["/bin/sh", "-lc", command], demux=True)
     except NotFound as exc:
         raise HTTPException(409, f"{target} が起動していません。先に docker compose up -d --build を実行してください。") from exc
+
     stdout, stderr = result.output or (b"", b"")
     output = (stdout or b"").decode("utf-8", "replace") + (stderr or b"").decode("utf-8", "replace")
     return {"exit_code": result.exit_code, "output": output or "(出力はありません)"}
@@ -70,13 +84,15 @@ def run(target: str, command: str) -> dict:
 
 def inject_known_fault(fault: str) -> dict:
     ran_num = random.randint(0,1)
+    current_fault["fault"] = fault
+    current_fault["ran_num"] = ran_num
 
     if fault == "default-route":
         if ran_num == 0:
         #print(subprocess.run([str(Path(f"../faults/default_route/inject.sh"))], check=True))
           return run("client1", "ip route del default")
         else:
-          return run("router3", "ip route del default")
+          return run("web", "ip route del default")
         #script_path = "./faults/default_route/inject.sh"
         #return subprocess.run([script_path], check=True)
 
@@ -87,6 +103,7 @@ def inject_known_fault(fault: str) -> dict:
           return run("router2", "vtysh -c 'configure terminal' -c 'no ip route 192.168.30.0/24 192.168.12.10'")
 
     if fault == "server-down":
+        current_fault["ran_num"] = 0
         return run("web", "nginx -s stop")
 
     if fault == "interface-down":
@@ -96,6 +113,114 @@ def inject_known_fault(fault: str) -> dict:
           return run("router2", "vtysh -c 'configure terminal' -c 'interface eth1' -c 'shutdown'")
 
     raise HTTPException(404, "不明な障害です")
+
+def check_fix():
+    fault = current_fault["fault"]
+    ran_num = current_fault["ran_num"]
+
+    if fault == "default-route":
+        if ran_num == 0:
+            target = "client1"
+            expected = "default via 192.168.20.10 dev eth0"
+            wrong = None
+        else:
+            target = "web"
+            expected = "default via 192.168.30.10 dev eth0"
+
+        result  = run(
+            target,
+            "ip route show default"
+        )
+
+        if result["exit_code"] != 0:
+            return False
+
+        output = result["output"]
+
+        if expected not in output:
+            return False
+        
+        if wrong and wrong in output:
+                    return False
+        
+        return True   
+
+    if fault == "static-route":
+        if ran_num == 0:
+            target = "router3"
+            expected = "ip route 192.168.20.0/24 192.168.13.10"
+            wrong = "ip route 192.168.20.0/24 192.168.13.100"
+        else:
+            target = "router2"
+            expected = "ip route 192.168.30.0/24 192.168.12.10"
+            wrong = None
+
+        result = run(
+            target,
+            "vtysh -c 'show running-config'"
+        )
+
+        if result["exit_code"] != 0:
+            return False
+
+        output = result["output"]
+
+        if expected not in output:
+            return False
+
+        if wrong and wrong in output:
+            return False
+
+        return True
+
+    if fault == "server-down":
+        result = run(
+            "client1",
+            "curl -fsS --connect-timeout 2 http://example.test/"
+        )
+
+        #print("終了コード:", result["exit_code"])
+        #print("取得内容:", repr(result["output"]))
+
+        if result["exit_code"] != 0:
+            return False
+
+        output = result["output"]
+
+        if "Network Troubleshooting Training" not in output:
+            return False
+
+        return True
+
+    if fault == "interface-down":
+        if ran_num == 0:
+            target = "router3"
+            expected = "eth0            up      default         192.168.13.20/24"
+            wrong = "eth0            down    default         192.168.13.20/24"
+        else:
+            target = "router2"
+            expected = "eth1            up      default         192.168.12.20/24"
+            wrong = "eth1            down    default         192.168.12.20/24"
+
+        result = run(
+            target,
+            "vtysh -c 'show interface brief'"
+        )
+
+        if result["exit_code"] != 0:
+                    return False
+        
+        output = result["output"]
+        
+        if expected not in output:
+            return False
+                
+        if wrong and wrong in output:
+            return False
+                
+        return True
+    
+    return False
 
 
 @app.get("/")
@@ -149,6 +274,29 @@ def save_progress(progress: dict):
 
     return {"message": "進捗を保存しました"}
 
+@app.get("/api/check-situation")
+def check_situation():
+    return {
+        "success": situation_ping_executed
+    }
+
+@app.get("/api/current-fault")
+def get_current_fault():
+    return current_fault
+
+@app.post("/api/check-fix")
+def api_check_fix():
+
+    return {
+        "success": check_fix()
+    }
+
+@app.get("/api/check-ping-success")
+def check_ping_success():
+    return {
+        "success": check_ping_executed
+    }
+
 @app.post("/api/command")
 def command(request: CommandRequest):
     return run(request.target, request.command)
@@ -162,6 +310,52 @@ async def terminal(websocket: WebSocket, target: str):
         return
 
     await websocket.accept()
+
+    def check_terminal_command(data: bytes):
+        global situation_ping_executed , check_ping_executed
+
+        if target != "client1":
+            return
+
+        for byte in data:
+            # Enterキー
+            if byte in (10, 13):
+                command = command_buffer.decode("utf-8", "replace").strip()
+                command_buffer.clear()
+
+                if not command:
+                    continue
+
+                import shlex
+
+                try:
+                    parts = shlex.split(command)
+
+                    if parts and parts[0] == "ping":
+                        situation_ping_executed = True
+                        check_ping_executed = False
+                        print("DEBUG: client1でpingを検出しました")
+
+                except ValueError:
+                    pass
+
+            # Backspace
+            elif byte in (8, 127):
+                if command_buffer:
+                    command_buffer.pop()
+
+            # Ctrl+C
+            elif byte == 3:
+                command_buffer.clear()
+
+            # Ctrl+U（入力行をクリア）
+            elif byte == 21:
+                command_buffer.clear()
+
+            # 通常の文字
+            elif byte >= 32:
+                command_buffer.append(byte)
+
     try:
         container = client().containers.get(target)
 
@@ -199,10 +393,14 @@ async def terminal(websocket: WebSocket, target: str):
 
     incoming: queue.Queue[bytes | None] = queue.Queue()
     outgoing: asyncio.Queue[bytes | None] = asyncio.Queue()
+    # ターミナルで入力中のコマンドを保持
+    command_buffer = bytearray()
     loop = asyncio.get_running_loop()
     stopped = threading.Event()
 
     def read_from_container() -> None:
+        global check_ping_executed
+
         try:
             while not stopped.is_set():
                 #try:
@@ -221,6 +419,16 @@ async def terminal(websocket: WebSocket, target: str):
                 if not data:
                     print("DEBUG: Docker socket returned empty data")
                     break
+
+                # client1のping応答を確認
+                if target == "client1":
+                    global_ping_output = data.decode("utf-8", "replace")
+
+                    if "bytes from" in global_ping_output:
+                        global check_ping_executed
+                        check_ping_executed = True
+                        print("DEBUG: client1でpingの正常応答を検出しました")
+                
                 loop.call_soon_threadsafe(outgoing.put_nowait, data)
         #except Exception as e:
         #    print(f"DEBUG: read_from_container error: {e!r}")
@@ -288,8 +496,13 @@ async def terminal(websocket: WebSocket, target: str):
                 data = message.get("bytes")
                 if data is None:
                     data = message.get("text", "").encode()
+
+                # 入力されたコマンドを確認
+                check_terminal_command(data)
+
                 incoming.put(data)
                 receive_task = asyncio.create_task(websocket.receive())
+
     except WebSocketDisconnect:
         pass
     finally:

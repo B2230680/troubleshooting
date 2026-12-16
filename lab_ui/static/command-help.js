@@ -700,5 +700,13 @@ eth1: ERROR while getting interface flags: No such device
 指定したインターフェース名が存在しないため、インターフェースの起動ができていません。
 →　インターフェース名が正しいか確認しましょう。
 `,
- }
+ },
+ {
+    command: 'ip route',
+    label: 'ip route',
+    type: ['fix'],
+    description:`
+
+ `,
+  }
 ];

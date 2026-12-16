@@ -1,0 +1,22 @@
+{
+  "default-route": {
+    "container": "router1",
+    "interface": "eth1",
+    "expected_ip": "192.168.12.10/24"
+  },
+  "static-route": {
+    "container": "router1",
+    "interface": "eth1",
+    "expected_ip": "192.168.12.10/24"
+  },
+  "server-down": {
+    "container": "router1",
+    "interface": "eth1",
+    "expected_ip": "192.168.12.10/24"
+  },
+  "interface-down": {
+    "container": "router1",
+    "interface": "eth1",
+    "expected_ip": "192.168.12.10/24"
+  }
+}
