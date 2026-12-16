@@ -706,7 +706,75 @@ eth1: ERROR while getting interface flags: No such device
     label: 'ip route',
     type: ['fix'],
     description:`
+<strong>＜使い方＞</strong>
+congigure terminal (conf t)　　　   　　　　　　　　　　　　グローバル設定モードへ移行
 
+ip route ＜ipアドレス＞ ＜サブネットマスク＞ ＜ネクストホップ＞　　 staticルートの追加
+no ip route ＜ipアドレス＞ ＜サブネットマスク＞ ＜ネクストホップ＞　staticルートの削除
+
+exit　　　　　　　　　　　　　　　　　　　　　　　　　特権モードへ戻る
+copy running-config startup-config （copy run start）　　　設定変更の保存
+
+<strong>＜何ができるか＞</strong>
+・ルータで使用するコマンド。
+・staticルーティングの追加・削除。
+
+<strong>＜結果＞</strong>
+<strong>成功</strong>
+Router1# configure terminal
+Router1(config)# ip route 192.168.40.0 255.255.255.0 192.168.13.20
+Router1(config)# end
+Router1# copy running-config startup-config
+Note: this version of vtysh never writes vtysh.conf
+Building Configuration...
+Integrated configuration saved to /etc/frr/frr.conf
+[OK]
+
+staticルートの設定を行い、その設定の保存ができています。
+
+<strong>失敗</strong>
+Router1(config)# ip route 192.168.40.0 255.255.255.0
+% Command incomplete: ip route 192.168.40.0 255.255.255.0
+
+ネクストホップを指定しておらず、コマンドが完全ではありません。
+→　打ち込んだコマンドが正しいか確認しましょう。
  `,
-  }
+  },
+ {
+    command: 'show running-config',
+    label: 'show running-config',
+    type: ['situation','survey'],
+    description:`
+<strong>＜使い方＞</strong>
+show running-config （show run）
+
+<strong>＜何ができるか＞</strong>
+・ルータで使用するコマンド。
+・ルータの設定を表示。
+
+<strong>＜結果＞</strong>
+<strong>成功</strong>
+Router1# show running-config
+Building configuration...
+
+Current configuration:
+!
+frr version 8.4_git
+frr defaults traditional
+hostname Router1
+domainname localdomain
+no ipv6 forwarding
+!
+ip route 192.168.20.0/24 192.168.12.20
+ip route 192.168.30.0/24 192.168.13.20
+!
+end
+
+ルータの設定内容が確認できています。
+　192.168.20.0　　　　　宛先ネットワーク　
+　255.255.255.0（/24）　サブネットマスク　
+　192.168.12.20　　　　 ネクストホップ　
+192.168.20.0/24宛ての通信は、192.168.12.20に転送してくださいとなっている。　
+  `,
+ }
 ];
