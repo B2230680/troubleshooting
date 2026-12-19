@@ -276,6 +276,7 @@ show　　　　　　　　　　　　　　　　　　　　　　　　　�
 add default via ＜ipアドレス＞
 add ＜ipアドレス/プレフィックス長＞ 
 　　via ＜ipアドレス/プレフィックス長＞  dev ＜インターフェース名＞　 指定した宛先ネットワークへの経路の追加。
+del default via ＜ipアドレス＞
 del ＜ipアドレス/プレフィックス長＞　　　　　　　　　　　　　　指定した宛先ネットワークへの経路の削除。
 get ＜ipアドレス＞　　　　　　　　　　　　　　　　　　　　指定したipアドレスへの経路で使用される経路の表示。
 
@@ -709,7 +710,9 @@ eth1: ERROR while getting interface flags: No such device
 <strong>＜使い方＞</strong>
 congigure terminal (conf t)　　　   　　　　　　　　　　　　グローバル設定モードへ移行
 
+ip route 0.0.0.0 0.0.0.0 ＜ネクストホップ＞　　　　　　　　　　defaultルートの追加
 ip route ＜ipアドレス＞ ＜サブネットマスク＞ ＜ネクストホップ＞　　 staticルートの追加
+no ip route 0.0.0.0 0.0.0.0 ＜ネクストホップ＞　　　　　　　　　defaultルートの削除
 no ip route ＜ipアドレス＞ ＜サブネットマスク＞ ＜ネクストホップ＞　staticルートの削除
 
 exit　　　　　　　　　　　　　　　　　　　　　　　　　特権モードへ戻る

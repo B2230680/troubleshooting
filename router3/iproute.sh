@@ -9,4 +9,5 @@
 #ip link set eth0 up
 #ip link set eth1 up
 
+ip route del default via 192.168.13.1
 sysctl -w net.ipv4.ip_forward=1

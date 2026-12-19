@@ -90,7 +90,7 @@ def inject_known_fault(fault: str) -> dict:
     if fault == "default-route":
         if ran_num == 0:
         #print(subprocess.run([str(Path(f"../faults/default_route/inject.sh"))], check=True))
-          return run("client1", "ip route del default")
+          return run("client1", "ip route del default -c 'ip route add default via 192.168.20.1'")
         else:
           return run("web", "ip route del default")
         #script_path = "./faults/default_route/inject.sh"
@@ -98,9 +98,11 @@ def inject_known_fault(fault: str) -> dict:
 
     if fault == "static-route":
         if ran_num == 0:
-          return run("router3", "vtysh -c 'configure terminal' -c 'no ip route 192.168.20.0/24 192.168.13.10' -c 'ip route 192.168.20.0/24 192.168.13.100'")
+          return run("router1", "vtysh -c 'configure terminal' -c 'no ip route 192.168.20.0/24 192.168.12.20' -c 'ip route 192.168.20.0/24 192.168.12.200'")
+          #return run("router3", "vtysh -c 'configure terminal' -c 'no ip route 192.168.20.0/24 192.168.13.10' -c 'ip route 192.168.20.0/24 192.168.13.100'")
         else:
-          return run("router2", "vtysh -c 'configure terminal' -c 'no ip route 192.168.30.0/24 192.168.12.10'")
+          return run("router1", "vtysh -c 'configure terminal' -c 'no ip route 192.168.30.0/24 192.168.13.20'")
+          #return run("router2", "vtysh -c 'configure terminal' -c 'no ip route 192.168.30.0/24 192.168.12.10'")
 
     if fault == "server-down":
         current_fault["ran_num"] = 0
@@ -122,7 +124,7 @@ def check_fix():
         if ran_num == 0:
             target = "client1"
             expected = "default via 192.168.20.10 dev eth0"
-            wrong = None
+            wrong = "default via 192.168.20.1 dev eth0"
         else:
             target = "web"
             expected = "default via 192.168.30.10 dev eth0"
@@ -147,13 +149,19 @@ def check_fix():
 
     if fault == "static-route":
         if ran_num == 0:
-            target = "router3"
-            expected = "ip route 192.168.20.0/24 192.168.13.10"
-            wrong = "ip route 192.168.20.0/24 192.168.13.100"
+            target = "router1"
+            expected = "ip route 192.168.20.0/24 192.168.12.20"
+            wrong = "ip route 192.168.20.0/24 192.168.12.200"
+            #target = "router3"
+            #expected = "ip route 192.168.20.0/24 192.168.13.10"
+            #wrong = "ip route 192.168.20.0/24 192.168.13.100"
         else:
-            target = "router2"
-            expected = "ip route 192.168.30.0/24 192.168.12.10"
+            target = "router1"
+            expected = "ip route 192.168.30.0/24 192.168.13.20"
             wrong = None
+            #target = "router2"
+            #expected = "ip route 192.168.30.0/24 192.168.12.10"
+            #wrong = None
 
         result = run(
             target,

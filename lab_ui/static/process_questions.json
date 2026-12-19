@@ -151,7 +151,7 @@
               "text": "Router2"
             }
           ],
-          "answer": "a",
+          "answer": "b",
           "explanation": "障害の原因と推定した機器が間違っています。再調査を行いましょう。"
         },
         "1": {
@@ -167,7 +167,7 @@
             },
             {
               "id": "c",
-              "text": "Router2"
+              "text": "Router1"
             }
           ],
           "answer": "c",

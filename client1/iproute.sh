@@ -8,3 +8,5 @@ ip link set eth0 up
 
 ip route del default
 ip route add default via 192.168.20.10
+ip route del 192.168.20.0/24
+
